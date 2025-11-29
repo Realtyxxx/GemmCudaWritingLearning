@@ -18,35 +18,42 @@ __global__ void matmul_kernel(const float *__restrict__ A,
                               const float *__restrict__ B,
                               float *__restrict__ C, int M, int N, int K) {
 
-  int outputRow = blockIdx.x * blockSize + threadIdx.x / blockSize;
-  int outputCol = blockIdx.y * blockSize + threadIdx.x % blockSize;
-
-  if (outputRow >= M || outputCol >= N) {
-    return;
-  }
-  __shared__ float As[blockSize][tileK];
-  __shared__ float Bs[tileK][blockSize];
-
   uint32_t localRow = threadIdx.x / blockSize;
   uint32_t localCol = threadIdx.x % blockSize;
 
-  A += blockIdx.x * blockSize * K;
-  B += blockIdx.x * blockSize;
+  int outputRow = blockIdx.y * blockSize + localRow;
+  int outputCol = blockIdx.x * blockSize + localCol;
+
+  __shared__ float As[blockSize][tileK];
+  __shared__ float Bs[tileK][blockSize];
 
   float tmp = 0.0f;
-  for (int bkIdx = 0; bkIdx < K; bkIdx += blockSize) {
-    As[localRow][localCol] = A[localRow * K + localCol];
-    Bs[localRow][localCol] = B[localRow * N + localCol];
-    __syncthreads();
-    A += blockSize;
-    B += blockSize * K;
+  for (int bkIdx = 0; bkIdx < K; bkIdx += tileK) {
+    int aCol = bkIdx + static_cast<int>(localCol);
+    int bRow = bkIdx + static_cast<int>(localRow);
 
-    for (int dotIdx = 0; dotIdx < blockSize; ++dotIdx) {
+    if (outputRow < M && aCol < K) {
+      As[localRow][localCol] = A[outputRow * K + aCol];
+    } else {
+      As[localRow][localCol] = 0.0f;
+    }
+
+    if (bRow < K && outputCol < N) {
+      Bs[localRow][localCol] = B[bRow * N + outputCol];
+    } else {
+      Bs[localRow][localCol] = 0.0f;
+    }
+    __syncthreads();
+
+    for (int dotIdx = 0; dotIdx < tileK; ++dotIdx) {
       tmp += As[localRow][dotIdx] * Bs[dotIdx][localCol];
     }
     __syncthreads();
   }
-  C[outputRow * N + outputCol] = tmp;
+
+  if (outputRow < M && outputCol < N) {
+    C[outputRow * N + outputCol] = tmp;
+  }
 }
 
 torch::Tensor handwrite_matmul_cuda(torch::Tensor A, torch::Tensor B) {
@@ -68,7 +75,7 @@ torch::Tensor handwrite_matmul_cuda(torch::Tensor A, torch::Tensor B) {
 
   auto C = torch::empty({M, N}, A.options());
 
-  dim3 block(BLOCK_SIZE * BLOCK_SIZE); // (x, y)
+  dim3 block(BLOCK_SIZE * BLOCK_SIZE); // (x, y) flattened
   dim3 grid(ceil_div(N, BLOCK_SIZE), ceil_div(M, BLOCK_SIZE));
 
   matmul_kernel<BLOCK_SIZE, 32><<<grid, block>>>(

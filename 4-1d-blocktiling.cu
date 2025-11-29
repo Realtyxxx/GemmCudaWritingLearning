@@ -106,7 +106,7 @@ torch::Tensor handwrite_matmul_cuda(torch::Tensor A, torch::Tensor B) {
   auto C = torch::empty({M, N}, A.options());
 
   dim3 block(BM * BN / TM); // (x, y)
-  dim3 grid(ceil_div(M, BM), ceil_div(N, BN));
+  dim3 grid(ceil_div(N, BN), ceil_div(M, BM));
 
   matmul_kernel<BM, BK, BN, TM><<<grid, block>>>(
       A.data_ptr<float>(), B.data_ptr<float>(), C.data_ptr<float>(),

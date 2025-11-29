@@ -15,8 +15,11 @@ constexpr int ceil_div(int m, int n) { return (m + n - 1) / n; }
 __global__ void matmul_kernel(const float *__restrict__ A,
                               const float *__restrict__ B,
                               float *__restrict__ C, int M, int N, int K) {
-  int row = blockIdx.x * BLOCK_SIZE + threadIdx.x % BLOCK_SIZE;
-  int col = blockIdx.y * BLOCK_SIZE + threadIdx.x / BLOCK_SIZE;
+  int row = blockIdx.y * BLOCK_SIZE + threadIdx.y;
+  int col = blockIdx.x * BLOCK_SIZE + threadIdx.x;
+  if (row >= M || col >= N) {
+    return;
+  }
   float tmp = 0.0f;
   for (int i = 0; i < K; ++i) {
     tmp += A[row * K + i] * B[i * N + col];

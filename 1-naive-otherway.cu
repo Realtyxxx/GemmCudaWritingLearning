@@ -11,6 +11,9 @@ __global__ void matmul_kernel(const float *__restrict__ A,
                               float *__restrict__ C, int M, int N, int K) {
   int row = blockIdx.y * blockDim.y + threadIdx.y;
   int col = blockIdx.x * blockDim.x + threadIdx.x;
+  if (row >= M || col >= N) {
+    return;
+  }
   float tmp = 0.0f;
   for (int i = 0; i < K; ++i) {
     tmp += A[row * K + i] * B[i * N + col];
@@ -29,8 +32,8 @@ torch::Tensor handwrite_matmul_cuda(torch::Tensor A, torch::Tensor B) {
   A = A.contiguous();
   B = B.contiguous();
 
-  int64_t K = A.size(0);
-  int64_t M = A.size(1);
+  int64_t M = A.size(0);
+  int64_t K = A.size(1);
   int64_t N = B.size(1);
   TORCH_CHECK(B.size(0) == K,
               "Dimension mismatch: A.shape[0] must equal B.shape[0]");

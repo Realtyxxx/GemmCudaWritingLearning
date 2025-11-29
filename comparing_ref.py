@@ -5,8 +5,6 @@ from typing import List, Tuple, Any
 import time
 import numpy as np
 
-from handwrite_kernel import ModelNew
-
 TORCH_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 torch.manual_seed(int(time.time()))
@@ -31,6 +29,14 @@ class Model(nn.Module):
         Returns:
             torch.Tensor: Output matrix C of shape (N, N).
         """
+        return torch.matmul(A, B)
+
+
+class NewModel(nn.Module):
+    def __init__(self):
+        super(NewModel, self).__init__()
+
+    def forward(self, A: torch.Tensor, B: torch.Tensor) -> torch.Tensor:
         return torch.matmul(A, B)
 
 
@@ -112,17 +118,33 @@ def _bench(model: nn.Module, inp: List[Any], dev: torch.device, warm: int, rep: 
 
 if __name__ == "__main__":
     model = Model()
-    custom_model = ModelNew()
+    model_new = None
+
+    if TORCH_DEVICE == "cuda":
+        from handwrite_kernel import ModelNew
+        model_new = ModelNew()
+    else:
+        print("CUDA 不可用，跳过自定义 kernel 测试，仅运行 PyTorch matmul。")
 
     inputs = get_inputs()
-    ref_out, ref_time = _run_once(model, inputs, torch.device(TORCH_DEVICE))
-    new_out, new_time = _run_once(custom_model, inputs, torch.device(TORCH_DEVICE))
-
+    dev = torch.device(TORCH_DEVICE)
+    ref_out, ref_time = _run_once(model, inputs, dev)
     print(f"Ref time: {ref_time:.2f} ms")
-    print(f"New time: {new_time:.2f} ms")
-    print(torch.cosine_similarity(ref_out.reshape(1, -1), new_out.reshape(1, -1), dim=1))
 
-    ref_times = _bench(model, inputs, torch.device(TORCH_DEVICE), warm=10, rep=10)
-    new_times = _bench(custom_model, inputs, torch.device(TORCH_DEVICE), warm=10, rep=10)
+    if model_new is not None:
+        new_out, new_time = _run_once(model_new, inputs, dev)
+        print(f"New time: {new_time:.2f} ms")
+        print(
+            torch.cosine_similarity(
+                ref_out.reshape(1, -1), new_out.reshape(1, -1), dim=1
+            )
+        )
+    else:
+        new_out = None
+
+    ref_times = _bench(model, inputs, dev, warm=10, rep=10)
     print(f"Ref times: {np.mean(ref_times):.2f} ms")
-    print(f"New times: {np.mean(new_times):.2f} ms")
+
+    if model_new is not None:
+        new_times = _bench(model_new, inputs, dev, warm=10, rep=10)
+        print(f"New times: {np.mean(new_times):.2f} ms")

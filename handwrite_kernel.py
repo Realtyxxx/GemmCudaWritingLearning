@@ -7,17 +7,22 @@ from torch.utils.cpp_extension import load_inline
 import sys
 from pathlib import Path
 
-if 2 != len(sys.argv):
-    print("Usage: python handwrite_kernel.py <path_to_cuda_kernel.cu>")
-    sys.exit(1)
+
+def _resolve_kernel_src() -> Path:
+    """选择 CUDA 源文件路径，默认使用 0-naive.cu。"""
+    if len(sys.argv) == 2:
+        return Path(sys.argv[1])
+    repo_root = Path(__file__).parent
+    return repo_root / "0-naive.cu"
 
 
-src = Path(sys.argv[1])
+src = _resolve_kernel_src()
+if not src.exists():
+    raise FileNotFoundError(f"kernel source not found: {src}")
 
-print("using kernel src: ", src)
+print("using kernel src:", src)
 
-
-cuda_src = open(src, "r").read()
+cuda_src = src.read_text()
 
 
 # Prototype declaration for load_inline
