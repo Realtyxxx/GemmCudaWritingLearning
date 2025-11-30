@@ -34,14 +34,6 @@ class Model(nn.Module):
         return torch.matmul(A, B)
 
 
-class NewModel(nn.Module):
-    def __init__(self):
-        super(NewModel, self).__init__()
-
-    def forward(self, A: torch.Tensor, B: torch.Tensor) -> torch.Tensor:
-        return torch.matmul(A, B)
-
-
 N = 2048 * 2
 
 
@@ -120,17 +112,17 @@ def _bench(model: nn.Module, inp: List[Any], dev: torch.device, warm: int, rep: 
 
 if __name__ == "__main__":
     model = Model()
-    ModelNew = ModelNew()
+    custom_model = ModelNew()
 
     inputs = get_inputs()
     ref_out, ref_time = _run_once(model, inputs, torch.device(TORCH_DEVICE))
-    new_out, new_time = _run_once(ModelNew, inputs, torch.device(TORCH_DEVICE))
+    new_out, new_time = _run_once(custom_model, inputs, torch.device(TORCH_DEVICE))
 
     print(f"Ref time: {ref_time:.2f} ms")
     print(f"New time: {new_time:.2f} ms")
     print(torch.cosine_similarity(ref_out.reshape(1, -1), new_out.reshape(1, -1), dim=1))
 
     ref_times = _bench(model, inputs, torch.device(TORCH_DEVICE), warm=10, rep=10)
-    new_times = _bench(ModelNew, inputs, torch.device(TORCH_DEVICE), warm=10, rep=10)
+    new_times = _bench(custom_model, inputs, torch.device(TORCH_DEVICE), warm=10, rep=10)
     print(f"Ref times: {np.mean(ref_times):.2f} ms")
     print(f"New times: {np.mean(new_times):.2f} ms")
