@@ -34,11 +34,18 @@ from typing import Any
 
 os.environ["TORCH_CUDA_ARCH_LIST"] = "8.0"
 matmul_ext: Any = load_inline(
-    name="matmul_ext",
+    name=src.stem.replace('-', '_'),
     cpp_sources=cpp_src,
     cuda_sources=cuda_src,
     functions=["handwrite_matmul_cuda"],
-    verbose=False,
+    verbose=True,
+    extra_cuda_cflags=[
+        "-O3",
+        "--use_fast_math",
+        "-lineinfo",
+        # 为了在 A100 上提升占用率，可按需限制寄存器；遇到回退可注释掉下一行
+        # "-maxrregcount=64",
+    ],
 )
 
 if matmul_ext is None:

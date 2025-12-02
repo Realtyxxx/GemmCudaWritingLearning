@@ -75,8 +75,8 @@ __global__ void matmul_kernel(const float *__restrict__ A,
         temp_result[t] += As[(threadRow * TM + t) * BK + dotIdx] * tmpB;
       }
     }
+    __syncthreads();
   }
-  __syncthreads();
   for (int t = 0; t < TM; ++t) {
     const int globalCRow = cRow * BM + threadRow * TM + t;
     const int globalCCol = cCol * BN + threadCol;
